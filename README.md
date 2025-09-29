@@ -1,6 +1,8 @@
 ## CS 260 Lab 7 - Logistic Regression and Visualization
 
-Name:
+Name 1:
+
+Name 2 (optional):
 
 Number of Late Days Using for this lab:
 
