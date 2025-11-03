@@ -6,6 +6,7 @@ as well as the author(s)
 import argparse
 import numpy as np
 from LogisticRegression import LogisticRegression as LR
+from sklearn.linear_model import LogisticRegression as SkLR
 
 def parse_args():
     """Parse command line arguments (train and test arff files)."""
@@ -53,6 +54,21 @@ def print_confusion(M, title="Confusion matrix"):
         row = " ".join(f"{M[i][j]:>3}" for j in range(K))
         print(f"{i:>2}| {row}")
 
+def run_sklearn_baseline(X_train, y_train, X_test, y_test):
+    """Train and evaluate scikit-learn's LogisticRegression on raw features."""
+    # For small/lower-dim datasets 'liblinear' is robust; bump max_iter to be safe.
+    sk_model = SkLR(solver='liblinear', max_iter=1000, random_state=0)
+    sk_model.fit(X_train, y_train)
+    y_pred = sk_model.predict(X_test)
+
+    M, acc, correct = confusion_and_accuracy(y_test, y_pred, K=2)
+    print(f"\n[sklearn] Accuracy: {acc:.4f} ({correct}/{len(y_test)})")
+    print_confusion(M, title="[sklearn] Confusion matrix")
+
+    y_prob = sk_model.predict_proba(X_test)[:, 1]
+    return sk_model, y_pred, y_prob
+
+
 def main():
     inputs = parse_args()
     if inputs.alpha <= 0:
@@ -63,6 +79,7 @@ def main():
     X_train, y_train = read_csv(inputs.train_filename)
     X_test, y_test = read_csv(inputs.test_filename)
     print(X_test, y_test)
+
     fake_ones = np.ones((X_train.shape[0], 1))
     new_X = np.concatenate((fake_ones, X_train), axis=1)
     model = LR(new_X, y_train, inputs.alpha)
@@ -75,6 +92,7 @@ def main():
     print(f"\nAccuracy: {acc:.4f} ({correct}/{len(y_test)})")
     print_confusion(M)
 
+    run_sklearn_baseline(X_train, y_train, X_test, y_test)
 
 
 
