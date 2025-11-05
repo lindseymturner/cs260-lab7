@@ -1,28 +1,50 @@
 """
 Top level comment: be sure to include the purpose/contents of this file
 as well as the author(s)
+
+Purpose:
+  - Train a custom logistic regression model (SGD) on a CSV training set.
+  - Evaluate on a CSV test set: print confusion matrix and accuracy.
+  - Train a scikit-learn baseline model for comparison.
+  - For the Challenger dataset (1-D temperature), produce challenger.pdf
+    showing training points, the fitted sigmoid over the *training* range,
+    and the single test point.
+Author: Lindsey Turner
+Date: November 5 2025
+
 """
 
 import argparse
 import numpy as np
 from LogisticRegression import LogisticRegression as LR
 from sklearn.linear_model import LogisticRegression as SkLR
+import matplotlib.pyplot as plt
 
 def parse_args():
-    """Parse command line arguments (train and test arff files)."""
+    """Parse command line arguments (train and test csv files)."""
     parser = argparse.ArgumentParser(prog="run ROC",
         description='run ROC curve evaluation on test dataset')
 
     parser.add_argument('-r', '--train_filename', type=str, required=True,
-        help='path to train arff file')
+        help='path to train csv file')
     parser.add_argument('-e', '--test_filename',  type=str, required=True,
-        help='path to test arff file')
+        help='path to test csv file')
     parser.add_argument('-a', '--alpha', type=float, required=True, help='learning rate for LR model')
 
     return parser.parse_args()
 
 def read_csv(file_path):
-    """Read CSV file and return data."""
+    """
+    Read a CSV with numeric features and a binary label in the last column.
+
+    Args:      file_path: str path to CSV file
+    
+    Returns:
+      X: np.ndarray shape (n_samples, n_features)
+      y: np.ndarray shape (n_samples,)
+    
+    """
+    
     read_data = open(file_path, 'r')
     X = []
     y = []
@@ -56,7 +78,6 @@ def print_confusion(M, title="Confusion matrix"):
 
 def run_sklearn_baseline(X_train, y_train, X_test, y_test):
     """Train and evaluate scikit-learn's LogisticRegression on raw features."""
-    # For small/lower-dim datasets 'liblinear' is robust; bump max_iter to be safe.
     sk_model = SkLR(solver='liblinear', max_iter=1000, random_state=0)
     sk_model.fit(X_train, y_train)
     y_pred = sk_model.predict(X_test)
@@ -67,6 +88,9 @@ def run_sklearn_baseline(X_train, y_train, X_test, y_test):
 
     y_prob = sk_model.predict_proba(X_test)[:, 1]
     return sk_model, y_pred, y_prob
+
+def sigmoid(z):
+    return 1 / (1 + np.exp(-z))
 
 
 def main():
@@ -81,8 +105,8 @@ def main():
     print(X_test, y_test)
 
     fake_ones = np.ones((X_train.shape[0], 1))
-    new_X = np.concatenate((fake_ones, X_train), axis=1)
-    model = LR(new_X, y_train, inputs.alpha)
+    new_X_train = np.concatenate((fake_ones, X_train), axis=1)
+    model = LR(new_X_train, y_train, inputs.alpha)
     print(model.weights)
     fake_ones_test = np.ones((X_test.shape[0], 1))
     new_X_test = np.concatenate((fake_ones_test, X_test), axis=1)
@@ -94,10 +118,41 @@ def main():
 
     run_sklearn_baseline(X_train, y_train, X_test, y_test)
 
+    # --- Simple Challenger visualization  ---
+    # Only run this if the dataset is 1-D (Challenger)
+    if X_train.shape[1] == 1:
+        # 1) Scatter the actual training labels as dots at y=0/1
+        plt.figure(figsize=(7, 4))
+        plt.scatter(X_train[:, 0], y_train, s=20)
 
+        # 2) Build a temperature grid over the *training* range
+        t_min = float(X_train.min())
+        t_max = float(X_train.max())
+        grid = np.linspace(t_min, t_max, 400)
 
+        # 3) Concatenate fake ones to use learned weights, then predict
+        Xg = np.column_stack([np.ones_like(grid), grid])  # [1, T]
+        p_grid = model.logistic_function(Xg)
+
+        # 4) Plot the sigmoid (predicted probabilities)
+        plt.plot(grid, p_grid)
+
+        # 5) Plot the single test point
+        plt.scatter(X_test[:, 0], y_test, s=60, marker='x')
+
+        # 6) Basic labels
+        plt.xlabel("Ambient temperature (°F)")
+        plt.ylabel("Failure label / probability")
+        plt.title("Challenger logistic regression")
+
+        # 7) Save PDF
+        plt.tight_layout()
+        plt.savefig("challenger.pdf", format="pdf")
+        print("Saved figure to challenger.pdf")
 
 
 if __name__ == "__main__":
     main()
+
+
 
